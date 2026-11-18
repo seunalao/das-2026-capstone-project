@@ -1,15 +1,14 @@
 import { createServer } from "node:http";
-import { createMemoryRepository } from "../repositories/memoryRepository.js";
+import { createSqliteRepository } from "../repositories/sqliteRepository.js";
 import { createEventService } from "../services/eventService.js";
 import { createBookingService } from "../services/bookingService.js";
 import { handleApiRequest } from "../routes/apiRoutes.js";
 
 export function createAppServer() {
-  const repository = createMemoryRepository();
-  const store = repository.getStore();
+  const repository = createSqliteRepository();
 
-  const eventService = createEventService(store);
-  const bookingService = createBookingService(store);
+  const eventService = createEventService(repository);
+  const bookingService = createBookingService(repository);
 
   return createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");

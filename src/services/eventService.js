@@ -1,27 +1,18 @@
-import { createEvent, addTier } from "../domain/inventory.js";
 import { searchEvents, sortEvents } from "../domain/eventSearch.js";
 import { paginate } from "../domain/pagination.js";
-import { DomainError } from "../domain/errors.js";
 
-export function createEventService(store) {
+export function createEventService(repository) {
   return {
     create(data) {
-      return createEvent(store, data);
+      return repository.createEvent(data);
     },
 
     getById(eventId) {
-      const event = store.events.get(eventId);
-
-      if (!event) {
-        throw new DomainError("NOT_FOUND", "Event not found.");
-      }
-
-      return event;
+      return repository.getEvent(eventId);
     },
 
     list(filters = {}) {
-      const events = [...store.events.values()];
-
+      const events = repository.listEvents();
       const filtered = searchEvents(events, filters);
       const sorted = sortEvents(filtered, filters.sortBy || "date");
 
@@ -29,8 +20,7 @@ export function createEventService(store) {
     },
 
     addTicketTier(eventId, data) {
-      this.getById(eventId);
-      return addTier(store, eventId, data);
+      return repository.addTier(eventId, data);
     },
   };
 }
