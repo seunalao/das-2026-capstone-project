@@ -1,8 +1,27 @@
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { createSqliteRepository } from "../repositories/sqliteRepository.js";
 import { createEventService } from "../services/eventService.js";
 import { createBookingService } from "../services/bookingService.js";
 import { handleApiRequest } from "../routes/apiRoutes.js";
+
+const currentFile = fileURLToPath(import.meta.url);
+const currentDirectory = path.dirname(currentFile);
+
+const publicDirectory = path.resolve(currentDirectory, "../../public");
+
+const contentTypes = {
+  ".html": "text/html",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
+};
 
 export function createAppServer() {
   const repository = createSqliteRepository();
@@ -11,32 +30,101 @@ export function createAppServer() {
   const bookingService = createBookingService(repository);
 
   return createServer(async (req, res) => {
-    res.setHeader("Content-Type", "application/json");
+    const url = new URL(req.url, "http://localhost");
 
-    if (req.method === "GET" && req.url === "/health") {
-      res.writeHead(200);
+    // Health check
+    if (req.method === "GET" && url.pathname === "/health") {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+      });
+
       res.end(
         JSON.stringify({
           status: "ok",
           message: "Event Ticketing API is running",
         }),
       );
+
       return;
     }
 
-    const handled = await handleApiRequest(req, res, {
-      eventService,
-      bookingService,
-    });
+    // API routes
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      res.setHeader("Content-Type", "application/json");
 
-    if (!handled) {
-      res.writeHead(404);
-      res.end(
-        JSON.stringify({
-          error: "NOT_FOUND",
-          message: "Route not found",
-        }),
-      );
+      const handled = await handleApiRequest(req, res, {
+        eventService,
+        bookingService,
+      });
+
+      if (!handled) {
+        res.writeHead(404);
+        res.end(
+          JSON.stringify({
+            error: "NOT_FOUND",
+            message: "Route not found",
+          }),
+        );
+      }
+
+      return;
+    }
+
+    // Only GET and HEAD are allowed for static files
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, {
+        "Content-Type": "text/plain",
+      });
+      res.end("Method Not Allowed");
+      return;
+    }
+
+    try {
+      let pathname = decodeURIComponent(url.pathname);
+
+      if (pathname === "/") {
+        pathname = "/index.html";
+      }
+
+      const filePath = path.resolve(publicDirectory, `.${pathname}`);
+
+      // Prevent access to files outside the public directory
+      if (!filePath.startsWith(publicDirectory + path.sep)) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+
+      const file = await readFile(filePath);
+
+      const extension = path.extname(filePath);
+
+      const contentType = contentTypes[extension] || "application/octet-stream";
+
+      res.writeHead(200, {
+        "Content-Type": `${contentType}; charset=utf-8`,
+      });
+
+      if (req.method === "HEAD") {
+        res.end();
+      } else {
+        res.end(file);
+      }
+    } catch (error) {
+      if (error.code === "ENOENT" || error.code === "EISDIR") {
+        res.writeHead(404, {
+          "Content-Type": "text/plain",
+        });
+        res.end("File Not Found");
+        return;
+      }
+
+      console.error("Static file error:", error);
+
+      res.writeHead(500, {
+        "Content-Type": "text/plain",
+      });
+      res.end("Internal Server Error");
     }
   });
 }

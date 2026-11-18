@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EventHub | Discover Events</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <script type="module" src="js/pages/home.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="index.html" class="logo">EventHub</a>
+      <nav>
+        <a href="index.html">Discover Events</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <p class="eyebrow">YOUR NEXT EXPERIENCE STARTS HERE</p>
+        <h1>Discover events worth attending.</h1>
+        <p>Find experiences, book your tickets, and make memories.</p>
+      </section>
+
+      <section class="filters" aria-label="Event filters">
+        <div class="form-group">
+          <label for="search">Search events</label>
+          <input
+            type="search"
+            id="search"
+            placeholder="Search by event name or venue"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="city">City</label>
+          <select id="city">
+            <option value="">All cities</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="max-price">Maximum ticket price (₦)</label>
+          <input type="number" id="max-price" min="0" placeholder="Any price" />
+        </div>
+
+        <div class="form-group">
+          <label for="sort">Sort events by</label>
+          <select id="sort">
+            <option value="date">Date</option>
+            <option value="price">Price</option>
+            <option value="availability">Availability</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="events-section">
+        <h2>Upcoming Events</h2>
+        <p id="results-count" aria-live="polite"></p>
+
+        <div id="events-list" class="events-grid">
+          <p>Loading events...</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>&copy; 2026 EventHub. All rights reserved.</p>
+    </footer>
+  </body>
+</html>
