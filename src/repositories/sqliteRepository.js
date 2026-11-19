@@ -4,6 +4,71 @@ import { DomainError } from "../domain/errors.js";
 
 export function createSqliteRepository() {
   // Create an event
+
+  // Create a new user
+  function createUser({ name, email, passwordHash, passwordSalt, role }) {
+    const user = {
+      id: newId(),
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      passwordHash,
+      passwordSalt,
+      role,
+    };
+
+    db.prepare(
+      `
+      INSERT INTO users (
+        id, name, email, password_hash,
+        password_salt, role, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `,
+    ).run(
+      user.id,
+      user.name,
+      user.email,
+      user.passwordHash,
+      user.passwordSalt,
+      user.role,
+      new Date().toISOString(),
+    );
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
+  }
+
+  // Find a user by email
+  function findUserByEmail(email) {
+    return (
+      db
+        .prepare(
+          `
+      SELECT * FROM users WHERE email = ?
+    `,
+        )
+        .get(email.trim().toLowerCase()) || undefined
+    );
+  }
+
+  // Find a user by ID
+  function findUserById(id) {
+    return (
+      db
+        .prepare(
+          `
+      SELECT id, name, email, role, created_at
+      FROM users WHERE id = ?
+    `,
+        )
+        .get(id) || undefined
+    );
+  }
+
   function createEvent({ title, city, venue, date, organizerId }) {
     if (
       !title?.trim() ||
@@ -197,7 +262,7 @@ export function createSqliteRepository() {
       return booking;
     });
 
-    return book();
+    return book.immediate();
   }
 
   // Find booking by reference
@@ -247,7 +312,7 @@ export function createSqliteRepository() {
       };
     });
 
-    return cancel();
+    return cancel.immediate();
   }
 
   // List all events from the database
@@ -288,5 +353,8 @@ export function createSqliteRepository() {
     bookTickets,
     findBookingByReference,
     cancelBooking,
+    createUser,
+    findUserByEmail,
+    findUserById,
   };
 }

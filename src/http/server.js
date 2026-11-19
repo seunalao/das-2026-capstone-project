@@ -8,6 +8,9 @@ import { createEventService } from "../services/eventService.js";
 import { createBookingService } from "../services/bookingService.js";
 import { handleApiRequest } from "../routes/apiRoutes.js";
 
+import { createAuthService } from "../services/authService.js";
+import { config } from "../config.js";
+
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
 
@@ -25,6 +28,7 @@ const contentTypes = {
 
 export function createAppServer() {
   const repository = createSqliteRepository();
+  const authService = createAuthService(repository, config.authSecret);
 
   const eventService = createEventService(repository);
   const bookingService = createBookingService(repository);
@@ -55,6 +59,8 @@ export function createAppServer() {
       const handled = await handleApiRequest(req, res, {
         eventService,
         bookingService,
+        authService,
+        authSecret: config.authSecret,
       });
 
       if (!handled) {

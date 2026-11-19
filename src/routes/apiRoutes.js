@@ -1,5 +1,6 @@
 import { readJsonBody } from "../http/body.js";
 import { DomainError } from "../domain/errors.js";
+import { authenticateRequest, requireRole } from "../http/auth.js";
 
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
@@ -14,6 +15,10 @@ function getErrorStatus(error) {
   if (error.code === "SOLD_OUT") return 409;
   if (error.code === "INVALID_TRANSITION") return 409;
   if (error.code === "PAYLOAD_TOO_LARGE") return 413;
+  if (error.code === "EMAIL_EXISTS") return 409;
+  if (error.code === "INVALID_CREDENTIALS") return 401;
+  if (error.code === "UNAUTHORIZED") return 401;
+  if (error.code === "FORBIDDEN") return 403;
   if (error instanceof DomainError) return 400;
 
   return 500;
@@ -22,16 +27,38 @@ function getErrorStatus(error) {
 export async function handleApiRequest(
   req,
   res,
-  { eventService, bookingService },
+  { eventService, bookingService, authService, authSecret },
 ) {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
+
+  function getAuthenticatedUser() {
+    return authenticateRequest(req, authSecret);
+  }
 
   if (!path.startsWith("/api/")) {
     return false;
   }
 
   try {
+    // POST /api/auth/signup
+    if (req.method === "POST" && path === "/api/auth/signup") {
+      const body = await readJsonBody(req);
+      const result = await authService.signup(body);
+
+      sendJson(res, 201, result);
+      return true;
+    }
+
+    // POST /api/auth/login
+    if (req.method === "POST" && path === "/api/auth/login") {
+      const body = await readJsonBody(req);
+      const result = await authService.login(body);
+
+      sendJson(res, 200, result);
+      return true;
+    }
+
     // GET /api/events
     if (req.method === "GET" && path === "/api/events") {
       const result = eventService.list({
@@ -50,8 +77,15 @@ export async function handleApiRequest(
 
     // POST /api/events
     if (req.method === "POST" && path === "/api/events") {
+      const user = getAuthenticatedUser();
+      requireRole(user, ["organizer"]);
+
       const body = await readJsonBody(req);
-      const event = eventService.create(body);
+
+      const event = eventService.create({
+        ...body,
+        organizerId: user.id,
+      });
 
       sendJson(res, 201, { event });
       return true;
@@ -71,11 +105,21 @@ export async function handleApiRequest(
     const tierMatch = path.match(/^\/api\/events\/([^/]+)\/tiers$/);
 
     if (req.method === "POST" && tierMatch) {
+      const user = getAuthenticatedUser();
+      requireRole(user, ["organizer"]);
+
+      const eventId = decodeURIComponent(tierMatch[1]);
+      const event = eventService.getById(eventId);
+
+      if (event.organizerId !== user.id) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "You can only manage ticket tiers for your own events.",
+        );
+      }
+
       const body = await readJsonBody(req);
-      const tier = eventService.addTicketTier(
-        decodeURIComponent(tierMatch[1]),
-        body,
-      );
+      const tier = eventService.addTicketTier(eventId, body);
 
       sendJson(res, 201, { tier });
       return true;
@@ -83,13 +127,12 @@ export async function handleApiRequest(
 
     // POST /api/bookings
     if (req.method === "POST" && path === "/api/bookings") {
+      const user = getAuthenticatedUser();
+      requireRole(user, ["attendee"]);
+
       const body = await readJsonBody(req);
 
-      const booking = bookingService.book(
-        body.tierId,
-        body.attendeeId,
-        body.quantity,
-      );
+      const booking = bookingService.book(body.tierId, user.id, body.quantity);
 
       sendJson(res, 201, { booking });
       return true;
@@ -99,12 +142,22 @@ export async function handleApiRequest(
     const bookingMatch = path.match(/^\/api\/bookings\/([^/]+)$/);
 
     if (req.method === "GET" && bookingMatch) {
+      const user = getAuthenticatedUser();
+      requireRole(user, ["attendee", "staff"]);
+
       const booking = bookingService.findByReference(
         decodeURIComponent(bookingMatch[1]),
       );
 
       if (!booking) {
         throw new DomainError("NOT_FOUND", "Booking not found.");
+      }
+
+      if (user.role === "attendee" && booking.attendee_id !== user.id) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "You can only access your own bookings.",
+        );
       }
 
       sendJson(res, 200, { booking });
@@ -115,12 +168,31 @@ export async function handleApiRequest(
     const cancelMatch = path.match(/^\/api\/bookings\/([^/]+)\/cancel$/);
 
     if (req.method === "POST" && cancelMatch) {
-      const booking = bookingService.cancel(decodeURIComponent(cancelMatch[1]));
+      const user = getAuthenticatedUser();
+      requireRole(user, ["attendee", "staff"]);
+
+      const reference = decodeURIComponent(cancelMatch[1]);
+
+      const existingBooking = bookingService.findByReference(reference);
+
+      if (!existingBooking) {
+        throw new DomainError("NOT_FOUND", "Booking not found.");
+      }
+
+      if (user.role === "attendee" && existingBooking.attendee_id !== user.id) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "You can only cancel your own bookings.",
+        );
+      }
+
+      const booking = bookingService.cancel(reference);
 
       sendJson(res, 200, { booking });
       return true;
     }
 
+    // Unknown API route
     sendJson(res, 404, {
       error: "NOT_FOUND",
       message: "API route not found.",

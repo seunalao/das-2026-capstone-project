@@ -31,6 +31,20 @@ db.exec(`
     created_at TEXT NOT NULL,
     FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id)
   );
+
+    CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE COLLATE NOCASE NOT NULL,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (
+      role IN ('attendee', 'organizer', 'staff')
+    ),
+    created_at TEXT NOT NULL
+  );
+
+
 `);
 
 console.log("Database tables created successfully.");
