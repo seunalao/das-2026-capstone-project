@@ -264,3 +264,299 @@ a:focus-visible {
     flex-direction: column;
   }
 }
+
+/* =================================
+   ORGANIZER DASHBOARD
+================================= */
+
+body:has(#event-form) {
+  background: #f7f8fa;
+}
+
+/* Dashboard header */
+body:has(#event-form) > header {
+  background: #111827;
+  padding: 18px 7%;
+}
+
+body:has(#event-form) > header nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 25px;
+}
+
+body:has(#event-form) > header nav a {
+  color: #e5e7eb;
+  font-weight: 600;
+}
+
+body:has(#event-form) > header nav a:hover {
+  color: #f5b942;
+}
+
+#logout-button {
+  padding: 9px 17px;
+  border: 1px solid #f5b942;
+  border-radius: 7px;
+  background: transparent;
+  color: #f5b942;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+#logout-button:hover {
+  background: #f5b942;
+  color: #111827;
+}
+
+/* Dashboard main area */
+body:has(#event-form) main {
+  width: min(850px, 90%);
+  margin: 0 auto;
+  padding: 45px 0;
+}
+
+body:has(#event-form) main > h1 {
+  margin-bottom: 8px;
+  color: #172554;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+
+body:has(#event-form) main > p {
+  margin-bottom: 30px;
+  color: #64748b;
+}
+
+/* Dashboard panels */
+body:has(#event-form) main section {
+  padding: 28px;
+  margin: 25px 0;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+}
+
+body:has(#event-form) main section h2 {
+  margin-bottom: 22px;
+  color: #172554;
+  font-size: 1.35rem;
+}
+
+/* Dashboard forms */
+#event-form,
+#tier-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+
+#event-form label,
+#tier-form label {
+  margin-top: 8px;
+  color: #374151;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+#event-form input,
+#tier-form input {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+}
+
+#event-form input:focus,
+#tier-form input:focus {
+  border-color: #172554;
+  outline: 3px solid rgba(245, 185, 66, 0.2);
+}
+
+/* Dashboard action buttons */
+#event-form button,
+#tier-form button {
+  justify-self: start;
+  margin-top: 15px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 7px;
+  background: #172554;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+#event-form button:hover,
+#tier-form button:hover {
+  background: #263b78;
+}
+
+#event-form button:disabled,
+#tier-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Status messages */
+#event-message,
+#tier-message {
+  margin-top: 15px;
+  color: #166534;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Divider */
+body:has(#event-form) main hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+}
+
+/* Mobile layout */
+@media (max-width: 550px) {
+  body:has(#event-form) > header {
+    padding: 15px 5%;
+  }
+
+  body:has(#event-form) > header nav {
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  body:has(#event-form) > header nav a {
+    font-size: 0.85rem;
+  }
+
+  body:has(#event-form) main {
+    width: 92%;
+    padding: 30px 0;
+  }
+
+  body:has(#event-form) main section {
+    padding: 20px;
+  }
+}
+
+/* =================================
+   LOGIN AND SIGNUP PAGE
+================================= */
+
+.auth-container {
+  width: min(460px, 90%);
+  margin: 65px auto;
+  padding: 35px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+}
+
+.auth-container h1 {
+  margin-bottom: 8px;
+  color: #172554;
+  font-size: 2rem;
+}
+
+.auth-container > p {
+  margin-bottom: 25px;
+  color: #64748b;
+}
+
+/* Login and signup tabs */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 5px;
+  margin-bottom: 25px;
+  background: #f1f5f9;
+  border-radius: 9px;
+}
+
+.auth-tabs button {
+  padding: 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Active tab */
+.auth-tabs button.active {
+  background: #172554;
+  color: white;
+}
+
+/* Authentication form */
+#auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+#auth-form label {
+  margin-top: 9px;
+  color: #374151;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+#auth-form input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: white;
+  color: #202124;
+}
+
+#auth-form input:focus {
+  border-color: #172554;
+  outline: 3px solid rgba(245, 185, 66, 0.2);
+}
+
+/* Submit button */
+#submit-button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 18px;
+  border: none;
+  border-radius: 7px;
+  background: #172554;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+  transition: background 0.2s ease;
+}
+
+#submit-button:hover {
+  background: #263b78;
+}
+
+#submit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Authentication messages */
+#auth-message {
+  margin-top: 12px;
+  color: #166534;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 550px) {
+  .auth-container {
+    margin: 35px auto;
+    padding: 25px 20px;
+  }
+}

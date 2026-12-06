@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Organizer Dashboard | Event Ticketing</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="organizer.html">Organizer Dashboard</a>
+        <button type="button" id="logout-button">Logout</button>
+      </nav>
+    </header>
+
+    <main>
+      <h1>Organizer Dashboard</h1>
+      <p>Create events and manage ticket tiers.</p>
+
+      <section>
+        <h2>Create an Event</h2>
+
+        <form id="event-form">
+          <label for="title">Event Title</label>
+          <input type="text" id="title" required />
+
+          <label for="city">City</label>
+          <input type="text" id="city" required />
+
+          <label for="venue">Venue</label>
+          <input type="text" id="venue" required />
+
+          <label for="date">Event Date and Time</label>
+          <input type="datetime-local" id="date" required />
+
+          <button type="submit" id="create-event-button">Create Event</button>
+        </form>
+
+        <p id="event-message" role="status"></p>
+      </section>
+
+      <hr />
+
+      <section>
+        <h2>Add Ticket Tiers</h2>
+
+        <form id="tier-form">
+          <label for="event-id">Event ID</label>
+          <input type="text" id="event-id" required />
+
+          <label for="tier-name">Ticket Tier Name</label>
+          <input type="text" id="tier-name" required />
+
+          <label for="price">Ticket Price (₦)</label>
+          <input type="number" id="price" min="1" required />
+
+          <label for="capacity">Ticket Capacity</label>
+          <input type="number" id="capacity" min="1" required />
+
+          <button type="submit" id="add-tier-button">Add Ticket Tier</button>
+        </form>
+
+        <p id="tier-message" role="status"></p>
+      </section>
+    </main>
+
+    <script type="module" src="js/pages/organizer.js"></script>
+  </body>
+</html>

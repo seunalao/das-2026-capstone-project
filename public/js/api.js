@@ -1,143 +1,119 @@
-import { mockEvents } from "./mockData.js";
+import { getToken } from "./session.js";
 
-const events = structuredClone(mockEvents);
-const bookings = new Map();
+const API_BASE_URL = "/api";
 
-const HOLD_DURATION = 10 * 60 * 1000;
+async function request(endpoint, options = {}) {
+  const token = getToken();
 
-function delay(data) {
-  return new Promise((resolve) => {
-    setTimeout(() => resolve(data), 150);
+  const headers = {
+    "Content-Type": "application/json",
+    ...options.headers,
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Something went wrong.");
+  }
+
+  return result;
+}
+
+// Authentication
+
+export async function signup(userData) {
+  return request("/auth/signup", {
+    method: "POST",
+    body: JSON.stringify(userData),
   });
 }
 
+export async function login(credentials) {
+  return request("/auth/login", {
+    method: "POST",
+    body: JSON.stringify(credentials),
+  });
+}
+
+// Events
+
 export async function listEvents(filters = {}) {
-  let results = events.filter((event) => event.status === "published");
+  const params = new URLSearchParams();
 
-  if (filters.q) {
-    const query = filters.q.toLowerCase();
+  if (filters.query) params.set("query", filters.query);
+  if (filters.city) params.set("city", filters.city);
+  if (filters.fromDate) params.set("fromDate", filters.fromDate);
+  if (filters.toDate) params.set("toDate", filters.toDate);
 
-    results = results.filter((event) =>
-      `${event.title} ${event.venue}`.toLowerCase().includes(query),
-    );
-  }
+  params.set("sortBy", filters.sortBy || "date");
+  params.set("page", filters.page || 1);
+  params.set("limit", filters.limit || 10);
 
-  if (filters.city) {
-    results = results.filter(
-      (event) => event.city.toLowerCase() === filters.city.toLowerCase(),
-    );
-  }
+  const result = await request(`/events?${params.toString()}`);
 
-  if (filters.maxPrice !== undefined && filters.maxPrice !== "") {
-    const maxPrice = Number(filters.maxPrice) * 100;
-
-    results = results.filter((event) =>
-      event.tiers.some((tier) => tier.price <= maxPrice),
-    );
-  }
-
-  if (filters.sortBy === "price") {
-    results.sort((a, b) => {
-      const priceA = Math.min(...a.tiers.map((tier) => tier.price));
-      const priceB = Math.min(...b.tiers.map((tier) => tier.price));
-      return priceA - priceB;
-    });
-  } else if (filters.sortBy === "availability") {
-    results.sort((a, b) => {
-      const availableA = a.tiers.reduce((sum, tier) => sum + tier.available, 0);
-      const availableB = b.tiers.reduce((sum, tier) => sum + tier.available, 0);
-
-      return availableB - availableA;
-    });
-  } else {
-    results.sort((a, b) => new Date(a.date) - new Date(b.date));
-  }
-
-  return delay(results);
+  return result;
 }
 
 export async function getEvent(id) {
-  const event = events.find((item) => item.id === id);
+  const result = await request(`/events/${encodeURIComponent(id)}`);
 
-  if (!event || event.status !== "published") {
-    throw new Error("Event not found");
-  }
-
-  return delay(event);
+  return result.event;
 }
 
-export async function createBooking(tierId, attendeeId, quantity) {
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
-    throw new Error("Quantity must be between 1 and 10");
-  }
+export async function createEvent(eventData) {
+  const result = await request("/events", {
+    method: "POST",
+    body: JSON.stringify(eventData),
+  });
 
-  const event = events.find((item) =>
-    item.tiers.some((tier) => tier.id === tierId),
+  return result.event;
+}
+
+export async function addTicketTier(eventId, tierData) {
+  const result = await request(`/events/${encodeURIComponent(eventId)}/tiers`, {
+    method: "POST",
+    body: JSON.stringify(tierData),
+  });
+
+  return result.tier;
+}
+
+// Bookings
+
+export async function createBooking(tierId, quantity) {
+  const result = await request("/bookings", {
+    method: "POST",
+    body: JSON.stringify({
+      tierId,
+      quantity,
+    }),
+  });
+
+  return result.booking;
+}
+
+export async function getBooking(reference) {
+  const result = await request(`/bookings/${encodeURIComponent(reference)}`);
+
+  return result.booking;
+}
+
+export async function cancelBooking(reference) {
+  const result = await request(
+    `/bookings/${encodeURIComponent(reference)}/cancel`,
+    {
+      method: "POST",
+    },
   );
 
-  if (!event) {
-    throw new Error("Ticket tier not found");
-  }
-
-  const tier = event.tiers.find((item) => item.id === tierId);
-
-  if (quantity > tier.available) {
-    throw new Error("Not enough tickets available");
-  }
-
-  tier.available -= quantity;
-
-  const reference = `MOCK-${crypto.randomUUID()}`;
-
-  const booking = {
-    reference,
-    tierId,
-    attendeeId,
-    quantity,
-    amount: tier.price * quantity,
-    status: "pending",
-    expiresAt: Date.now() + HOLD_DURATION,
-  };
-
-  bookings.set(reference, booking);
-
-  return delay({ ...booking });
-}
-
-export async function pay(reference, card) {
-  const booking = bookings.get(reference);
-
-  if (!booking) {
-    throw new Error("Booking not found");
-  }
-
-  if (booking.status !== "pending") {
-    throw new Error("Booking cannot be paid for");
-  }
-
-  if (Date.now() >= booking.expiresAt) {
-    booking.status = "expired";
-
-    const event = events.find((item) =>
-      item.tiers.some((tier) => tier.id === booking.tierId),
-    );
-
-    const tier = event.tiers.find((item) => item.id === booking.tierId);
-
-    tier.available += booking.quantity;
-
-    throw new Error("Booking has expired");
-  }
-
-  if (card.number === "4000000000000002") {
-    throw new Error("PAYMENT_DECLINED");
-  }
-
-  booking.status = "paid";
-
-  return delay({
-    reference: booking.reference,
-    status: booking.status,
-    amount: booking.amount,
-  });
+  return result.booking;
 }

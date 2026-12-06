@@ -19,17 +19,17 @@ function formatDate(date) {
 }
 
 function renderEvent(event) {
-  const available = event.tiers.reduce((sum, tier) => sum + tier.available, 0);
-
-  const lowestPrice = Math.min(...event.tiers.map((tier) => tier.price));
-
   const card = el("article", { className: "event-card" }, [
     el("h3", {}, event.title),
     el("p", {}, `📍 ${event.venue}, ${event.city}`),
     el("p", {}, `📅 ${formatDate(event.date)}`),
-    el("p", {}, event.description),
-    el("p", { className: "event-price" }, `From ${formatPrice(lowestPrice)}`),
-    el("p", {}, `${available} tickets available`),
+    el(
+      "p",
+      { className: "event-price" },
+      event.priceCents !== undefined
+        ? `From ${formatPrice(event.priceCents)}`
+        : "Ticket prices available on event page",
+    ),
     el(
       "a",
       {
@@ -59,24 +59,26 @@ async function loadEvents() {
   eventsList.replaceChildren(el("p", {}, "Loading events..."));
 
   const filters = {
-    q: searchInput.value.trim(),
+    query: searchInput.value.trim(),
     city: citySelect.value,
-    maxPrice: maxPriceInput.value,
     sortBy: sortSelect.value,
+    page: 1,
+    limit: 100,
   };
 
   try {
-    const events = await listEvents(filters);
+    const result = await listEvents(filters);
+    const events = result.data;
 
     populateCities(events);
 
     eventsList.replaceChildren();
 
-    resultsCount.textContent = `${events.length} event${events.length === 1 ? "" : "s"} found`;
+    resultsCount.textContent = `${result.pagination.totalItems} event(s) found`;
 
     if (events.length === 0) {
       eventsList.appendChild(
-        el("p", {}, "No events match your search. Try changing your filters."),
+        el("p", {}, "No events found. Try changing your search."),
       );
       return;
     }
@@ -93,13 +95,17 @@ async function loadEvents() {
 
 function handleSearch() {
   clearTimeout(searchTimeout);
-
   searchTimeout = setTimeout(loadEvents, 250);
 }
 
 searchInput.addEventListener("input", handleSearch);
 citySelect.addEventListener("change", loadEvents);
-maxPriceInput.addEventListener("input", handleSearch);
 sortSelect.addEventListener("change", loadEvents);
+
+// The backend does not yet support max-price filtering.
+if (maxPriceInput) {
+  maxPriceInput.disabled = true;
+  maxPriceInput.placeholder = "Price filter coming soon";
+}
 
 loadEvents();
