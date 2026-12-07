@@ -11,6 +11,10 @@ import { handleApiRequest } from "../routes/apiRoutes.js";
 import { createAuthService } from "../services/authService.js";
 import { config } from "../config.js";
 
+import { createWaitlistService } from "../services/waitlistService.js";
+
+import { createMaintenanceJob } from "../jobs/maintenance.js";
+
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
 
@@ -32,6 +36,27 @@ export function createAppServer() {
 
   const eventService = createEventService(repository);
   const bookingService = createBookingService(repository);
+
+  const waitlistService = createWaitlistService(repository);
+
+  const maintenanceJob = createMaintenanceJob(repository);
+
+  const maintenanceInterval = setInterval(() => {
+    try {
+      const result = maintenanceJob.run();
+
+      if (
+        result.expiredBookings.expiredBookings.length > 0 ||
+        result.expiredOffers.length > 0
+      ) {
+        console.log("Maintenance completed:", result);
+      }
+    } catch (error) {
+      console.error("Maintenance job failed:", error);
+    }
+  }, 60 * 1000);
+
+  maintenanceInterval.unref();
 
   return createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
@@ -59,6 +84,7 @@ export function createAppServer() {
       const handled = await handleApiRequest(req, res, {
         eventService,
         bookingService,
+        waitlistService,
         authService,
         authSecret: config.authSecret,
       });

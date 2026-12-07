@@ -20,6 +20,10 @@ function getErrorStatus(error) {
   if (error.code === "UNAUTHORIZED") return 401;
   if (error.code === "FORBIDDEN") return 403;
   if (error instanceof DomainError) return 400;
+  if (error.code === "PAYMENT_DECLINED") return 402;
+  if (error.code === "BOOKING_EXPIRED") return 409;
+  if (error.code === "REFUND_FAILED") return 502;
+  if (error.code === "EVENT_STARTED") return 409;
 
   return 500;
 }
@@ -138,6 +142,49 @@ export async function handleApiRequest(
       return true;
     }
 
+    // GET /api/waitlist/offers
+    if (req.method === "GET" && path === "/api/waitlist/offers") {
+      const user = getAuthenticatedUser();
+      requireRole(user, ["attendee"]);
+
+      const offers = waitlistService.getActiveOffers(user.id);
+
+      sendJson(res, 200, { offers });
+      return true;
+    }
+
+    // POST /api/bookings/:reference/pay
+    const payMatch = path.match(/^\/api\/bookings\/([^/]+)\/pay$/);
+
+    if (req.method === "POST" && payMatch) {
+      const user = getAuthenticatedUser();
+      requireRole(user, ["attendee"]);
+
+      const reference = decodeURIComponent(payMatch[1]);
+
+      const existingBooking = bookingService.findByReference(reference);
+
+      if (!existingBooking) {
+        throw new DomainError("NOT_FOUND", "Booking not found.");
+      }
+
+      if (existingBooking.attendee_id !== user.id) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "You can only pay for your own bookings.",
+        );
+      }
+
+      const body = await readJsonBody(req);
+
+      const booking = await bookingService.pay(reference, {
+        simulateDecline: body.simulateDecline === true,
+      });
+
+      sendJson(res, 200, { booking });
+      return true;
+    }
+
     // GET /api/bookings/:reference
     const bookingMatch = path.match(/^\/api\/bookings\/([^/]+)$/);
 
@@ -186,7 +233,7 @@ export async function handleApiRequest(
         );
       }
 
-      const booking = bookingService.cancel(reference);
+      const booking = await bookingService.cancel(reference);
 
       sendJson(res, 200, { booking });
       return true;
