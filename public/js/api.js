@@ -145,3 +145,12 @@ export async function getActiveWaitlistOffers() {
   const result = await request("/waitlist/offers");
   return result.offers;
 }
+
+// Staff check-in
+
+export async function checkInTicket(eventId, qrToken) {
+  return request("/checkin", {
+    method: "POST",
+    body: JSON.stringify({ eventId, qrToken }),
+  });
+}

@@ -830,6 +830,75 @@ export function createSqliteRepository() {
     };
   }
 
+  // Atomically check in a confirmed, paid booking exactly once.
+  function checkInBooking(reference, eventId) {
+    const checkedInAt = new Date().toISOString();
+
+    const result = db
+      .prepare(
+        `
+      UPDATE bookings
+      SET checked_in_at = ?
+      WHERE reference = ?
+        AND status = 'confirmed'
+        AND checked_in_at IS NULL
+        AND refund_amount_cents = 0
+        AND EXISTS (
+          SELECT 1
+          FROM ticket_tiers tt
+          WHERE tt.id = bookings.tier_id
+            AND tt.event_id = ?
+        )
+    `,
+      )
+      .run(checkedInAt, reference, eventId);
+
+    if (result.changes === 1) {
+      return {
+        success: true,
+        checkedInAt,
+      };
+    }
+
+    const booking = db
+      .prepare(
+        `
+      SELECT
+        b.reference,
+        b.status,
+        b.checked_in_at,
+        b.refund_amount_cents,
+        tt.event_id
+      FROM bookings b
+      JOIN ticket_tiers tt ON tt.id = b.tier_id
+      WHERE b.reference = ?
+    `,
+      )
+      .get(reference);
+
+    if (!booking) {
+      return { success: false, reason: "NOT_FOUND" };
+    }
+
+    if (booking.event_id !== eventId) {
+      return { success: false, reason: "WRONG_EVENT" };
+    }
+
+    if (booking.status !== "confirmed" || booking.refund_amount_cents > 0) {
+      return { success: false, reason: "INVALID" };
+    }
+
+    if (booking.checked_in_at) {
+      return {
+        success: false,
+        reason: "DUPLICATE",
+        checkedInAt: booking.checked_in_at,
+      };
+    }
+
+    return { success: false, reason: "INVALID" };
+  }
+
   // Confirm a booking after successful payment.
   function confirmPayment(reference, transactionId) {
     const confirm = db.transaction(() => {
@@ -1010,8 +1079,8 @@ export function createSqliteRepository() {
     createWaitlistOffer,
     acceptWaitlistOffer,
     expireWaitlistOffers,
-    expireWaitlistOffers,
     expirePendingBookings,
     getActiveWaitlistOffers,
+    checkInBooking,
   };
 }

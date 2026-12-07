@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Staff Check-in | Event Ticketing</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="index.html">Event Ticketing</a>
+        <a href="tickets.html">My Tickets</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="checkin-container">
+        <h1>Staff Ticket Check-in</h1>
+        <p>Scan an attendee's QR code or enter the token manually.</p>
+
+        <form id="checkin-form">
+          <label for="event-id">Event ID</label>
+          <input
+            type="text"
+            id="event-id"
+            name="eventId"
+            placeholder="Enter event ID"
+            required
+          />
+
+          <label for="qr-token">Ticket QR Token</label>
+          <textarea
+            id="qr-token"
+            name="qrToken"
+            placeholder="Scanned token will appear here, or paste it manually"
+            required
+          ></textarea>
+
+          <button type="submit" id="checkin-button">Verify and Check In</button>
+        </form>
+
+        <section>
+          <h2>Camera Scanner</h2>
+          <video id="scanner-video" autoplay playsinline hidden></video>
+          <button type="button" id="start-scanner">Start Camera Scanner</button>
+          <button type="button" id="stop-scanner" hidden>Stop Scanner</button>
+        </section>
+
+        <div id="checkin-result" aria-live="polite"></div>
+      </section>
+    </main>
+    <script src="js/vendor/jsQR.js"></script>
+    <script type="module" src="js/pages/checkin.js"></script>
+  </body>
+</html>

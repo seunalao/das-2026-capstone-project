@@ -19,11 +19,15 @@ function getErrorStatus(error) {
   if (error.code === "INVALID_CREDENTIALS") return 401;
   if (error.code === "UNAUTHORIZED") return 401;
   if (error.code === "FORBIDDEN") return 403;
-  if (error instanceof DomainError) return 400;
   if (error.code === "PAYMENT_DECLINED") return 402;
   if (error.code === "BOOKING_EXPIRED") return 409;
   if (error.code === "REFUND_FAILED") return 502;
   if (error.code === "EVENT_STARTED") return 409;
+  if (error.code === "DUPLICATE") return 409;
+  if (error.code === "WRONG_EVENT") return 409;
+  if (error.code === "INVALID") return 400;
+
+  if (error instanceof DomainError) return 400;
 
   return 500;
 }
@@ -31,7 +35,16 @@ function getErrorStatus(error) {
 export async function handleApiRequest(
   req,
   res,
-  { eventService, bookingService, authService, authSecret },
+  {
+    eventService,
+    bookingService,
+    waitlistService,
+    authService,
+    checkinService,
+    authSecret,
+    loginRateLimiter,
+    checkinRateLimiter,
+  },
 ) {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
@@ -56,6 +69,15 @@ export async function handleApiRequest(
 
     // POST /api/auth/login
     if (req.method === "POST" && path === "/api/auth/login") {
+      if (loginRateLimiter && !loginRateLimiter.allow(req)) {
+        sendJson(res, 429, {
+          error: "RATE_LIMITED",
+          message: "Too many login attempts. Please try again later.",
+        });
+
+        return true;
+      }
+
       const body = await readJsonBody(req);
       const result = await authService.login(body);
 
@@ -182,6 +204,44 @@ export async function handleApiRequest(
       });
 
       sendJson(res, 200, { booking });
+      return true;
+    }
+
+    // POST /api/checkin
+    if (req.method === "POST" && path === "/api/checkin") {
+      const user = getAuthenticatedUser();
+      requireRole(user, ["staff"]);
+
+      if (checkinRateLimiter && !checkinRateLimiter.allow(req)) {
+        sendJson(res, 429, {
+          error: "RATE_LIMITED",
+          message: "Too many check-in attempts. Please try again later.",
+        });
+
+        return true;
+      }
+
+      const body = await readJsonBody(req);
+
+      if (
+        typeof body.eventId !== "string" ||
+        !body.eventId.trim() ||
+        typeof body.qrToken !== "string" ||
+        !body.qrToken.trim()
+      ) {
+        throw new DomainError(
+          "INVALID",
+          "An event ID and QR token are required.",
+        );
+      }
+
+      const result = checkinService.checkIn(body.qrToken, body.eventId);
+
+      sendJson(res, 200, {
+        message: "Ticket checked in successfully.",
+        checkIn: result,
+      });
+
       return true;
     }
 

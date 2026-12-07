@@ -76,15 +76,46 @@ function showPaymentSection(tier, booking) {
       paymentMessage.textContent =
         "Payment successful! Your booking is confirmed.";
 
-      bookingSummary.replaceChildren(
+      const summaryItems = [
         el("h2", {}, "Payment Successful!"),
         el("p", {}, `Event: ${currentEvent.title}`),
         el("p", {}, `Ticket: ${tier.name}`),
         el("p", {}, `Quantity: ${booking.quantity}`),
         el("p", {}, `Booking reference: ${booking.reference}`),
         paymentMessage,
-        el("a", { href: "tickets.html" }, "View My Tickets"),
-      );
+      ];
+
+      if (booking.qrCodeDataUrl) {
+        const qrImage = el("img", {
+          src: booking.qrCodeDataUrl,
+          alt: "Signed QR code for your event ticket",
+          width: "240",
+          height: "240",
+        });
+
+        summaryItems.push(
+          el("h3", {}, "Your Ticket QR Code"),
+          el(
+            "p",
+            {},
+            "Present this QR code at the event entrance for check-in.",
+          ),
+          qrImage,
+          el("p", {}, "Keep your QR code safe. It is your ticket for entry."),
+        );
+      } else {
+        summaryItems.push(
+          el(
+            "p",
+            {},
+            "Your booking is confirmed. Your QR code is unavailable at the moment.",
+          ),
+        );
+      }
+
+      summaryItems.push(el("a", { href: "tickets.html" }, "View My Tickets"));
+
+      bookingSummary.replaceChildren(...summaryItems);
     } catch (error) {
       paymentMessage.textContent = `Payment unsuccessful: ${error.message} You can try again.`;
 

@@ -45,7 +45,6 @@ db.exec(`
   );
 `);
 
-// Add new booking columns safely to existing databases.
 const migrateBookings = db.transaction(() => {
   const bookingColumns = db
     .prepare("PRAGMA table_info(bookings)")
@@ -58,6 +57,7 @@ const migrateBookings = db.transaction(() => {
     ["payment_transaction_id", "TEXT"],
     ["refund_amount_cents", "INTEGER NOT NULL DEFAULT 0"],
     ["refunded_at", "TEXT"],
+    ["checked_in_at", "TEXT"],
   ];
 
   for (const [column, definition] of newBookingColumns) {
@@ -69,7 +69,6 @@ const migrateBookings = db.transaction(() => {
 
 migrateBookings.immediate();
 
-// Waitlist entries are ordered by their creation time.
 db.exec(`
   CREATE TABLE IF NOT EXISTS waitlist_entries (
     id TEXT PRIMARY KEY,
@@ -101,4 +100,4 @@ db.exec(`
   ON waitlist_offers(status, expires_at);
 `);
 
-console.log("Database tables and Build 8 migrations created successfully.");
+console.log("Database tables and Build 8/9 migrations created successfully.");

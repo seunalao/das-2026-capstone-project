@@ -7,10 +7,12 @@ import {
 import { DomainError } from "../domain/errors.js";
 import { calculateRefund } from "../domain/refundPolicy.js";
 import { createMockPaymentGateway } from "../lib/mockPaymentGateway.js";
+import QRCode from "qrcode";
 
 export function createBookingService(
   repositoryOrStore,
   paymentGateway = createMockPaymentGateway(),
+  qrTokenService = null,
 ) {
   const isSqliteRepository =
     typeof repositoryOrStore.bookTickets === "function";
@@ -63,7 +65,28 @@ export function createBookingService(
         );
       }
 
-      return repositoryOrStore.confirmPayment(reference, payment.transactionId);
+      const confirmedBooking = repositoryOrStore.confirmPayment(
+        reference,
+        payment.transactionId,
+      );
+
+      if (!qrTokenService) {
+        return confirmedBooking;
+      }
+
+      const qrToken = qrTokenService.sign(reference);
+
+      const qrCodeDataUrl = await QRCode.toDataURL(qrToken, {
+        errorCorrectionLevel: "M",
+        width: 300,
+        margin: 2,
+      });
+
+      return {
+        ...confirmedBooking,
+        qrToken,
+        qrCodeDataUrl,
+      };
     },
 
     async cancel(reference) {
@@ -77,7 +100,6 @@ export function createBookingService(
         throw new DomainError("NOT_FOUND", "Booking not found.");
       }
 
-      // Pending bookings have not been paid.
       if (booking.status === "pending") {
         return repositoryOrStore.cancelBooking(reference);
       }
@@ -97,7 +119,6 @@ export function createBookingService(
         now: new Date(),
       });
 
-      // No gateway refund is necessary when the refund amount is zero.
       if (refundAmountCents > 0) {
         const refund = await paymentGateway.refund({
           amountCents: refundAmountCents,

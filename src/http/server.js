@@ -6,14 +6,17 @@ import { fileURLToPath } from "node:url";
 import { createSqliteRepository } from "../repositories/sqliteRepository.js";
 import { createEventService } from "../services/eventService.js";
 import { createBookingService } from "../services/bookingService.js";
-import { handleApiRequest } from "../routes/apiRoutes.js";
-
 import { createAuthService } from "../services/authService.js";
-import { config } from "../config.js";
-
 import { createWaitlistService } from "../services/waitlistService.js";
+import { createQrTokenService } from "../services/qrTokenService.js";
+import { createCheckinService } from "../services/checkinService.js";
 
+import { createIpRateLimiter } from "../http/rateLimiter.js";
+import { setSecurityHeaders } from "../http/securityHeaders.js";
+
+import { handleApiRequest } from "../routes/apiRoutes.js";
 import { createMaintenanceJob } from "../jobs/maintenance.js";
+import { config } from "../config.js";
 
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
@@ -32,12 +35,32 @@ const contentTypes = {
 
 export function createAppServer() {
   const repository = createSqliteRepository();
+
   const authService = createAuthService(repository, config.authSecret);
 
+  const qrTokenService = createQrTokenService(config.qrSecret);
+
   const eventService = createEventService(repository);
-  const bookingService = createBookingService(repository);
+
+  const bookingService = createBookingService(
+    repository,
+    undefined,
+    qrTokenService,
+  );
+
+  const checkinService = createCheckinService(repository, qrTokenService);
 
   const waitlistService = createWaitlistService(repository);
+
+  const loginRateLimiter = createIpRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 5,
+  });
+
+  const checkinRateLimiter = createIpRateLimiter({
+    windowMs: 60 * 1000,
+    maxRequests: 30,
+  });
 
   const maintenanceJob = createMaintenanceJob(repository);
 
@@ -59,6 +82,8 @@ export function createAppServer() {
   maintenanceInterval.unref();
 
   return createServer(async (req, res) => {
+    setSecurityHeaders(res);
+
     const url = new URL(req.url, "http://localhost");
 
     // Health check
@@ -86,7 +111,10 @@ export function createAppServer() {
         bookingService,
         waitlistService,
         authService,
+        checkinService,
         authSecret: config.authSecret,
+        loginRateLimiter,
+        checkinRateLimiter,
       });
 
       if (!handled) {
@@ -120,7 +148,6 @@ export function createAppServer() {
 
       const filePath = path.resolve(publicDirectory, `.${pathname}`);
 
-      // Prevent access to files outside the public directory
       if (!filePath.startsWith(publicDirectory + path.sep)) {
         res.writeHead(403);
         res.end("Forbidden");
